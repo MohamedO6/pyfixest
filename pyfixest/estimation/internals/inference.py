@@ -397,7 +397,9 @@ def hac_term(
     return sandwich_term(inputs=inputs, meat=meat)
 
 
-def quantile_term(*, inputs: QuantileVcovInputs, vcov_type: str) -> VcovTerm:
+def quantile_term(
+    *, inputs: QuantileVcovInputs, vcov_type: VcovFamilyOptions
+) -> VcovTerm:
     "Compute the iid, heteroskedasticity-robust, or nid quantile term."
     # imported here: the quantreg package imports the model classes, which
     # import this module
@@ -424,9 +426,6 @@ def quantile_term(*, inputs: QuantileVcovInputs, vcov_type: str) -> VcovTerm:
             N=inputs.n_rows,
         )
     elif vcov_type == "nid":
-        # nid is heteroskedasticity-robust despite its name ("non-iid"). It
-        # uses the Hall-Sheather bandwidth of Hendricks and Koenker (1991);
-        # see page 80 of Koenker, "Quantile Regression" (2005).
         vcov = vcov_nid_qreg(
             X=inputs.design,
             Y=inputs.response,
@@ -453,9 +452,13 @@ def cluster_term(
 ) -> VcovTerm:
     "Compute the CRV1 or CRV3 term of one cluster combination."
     if isinstance(inputs, QuantileVcovInputs):
-        # Parente and Santos Silva (2016)
         from pyfixest.estimation.quantreg.vcov_ import vcov_crv1_qreg
 
+        if vcov_type_detail != "CRV1":
+            raise ValueError(
+                f"The variance estimator {vcov_type_detail!r} has no quantile "
+                "estimator. Please report this pyfixest bug."
+            )
         vcov = vcov_crv1_qreg(
             X=inputs.design,
             u_hat=inputs.residuals,
